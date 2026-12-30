@@ -1,0 +1,82 @@
+# Lucky Stats for a modded Switch
+
+A Skyline plugin that sends your finished Super Smash Bros. Ultimate matches to your [Lucky Stats](https://luckystats.gg) account.
+
+> **This is an early test. It has only run in an emulator, never on a real Switch.** A modded console that goes online can be banned by Nintendo. This blocks Nintendo's servers, but that is no guarantee: use a console you can afford to lose.
+
+    match ends -> smush_info saves it on the SD card -> this plugin sends it over HTTPS -> Lucky Stats
+
+## What you need
+
+- A Switch that already starts [Atmosphère](https://github.com/Atmosphere-NX/Atmosphere) ([NH Switch Guide](https://nh-server.github.io/switch-guide/)).
+- Your own copy of Ultimate, version **13.0.5**. It says which on the title screen.
+- A Lucky Stats account that has been let into the test. **Ask us first**: other accounts are told "Switch uploads aren't open to your account yet."
+
+## Install
+
+Turn the Switch off, put its SD card in your computer and **back up what is on it**.
+
+### You already have Smash mods
+
+1. Download `plugin.zip` from [Releases](../../releases) and unzip it onto the top level of the card, merging the folders. It adds two files:
+   - `atmosphere/contents/01006A800016E000/romfs/skyline/plugins/liblucky_courier.nro`
+   - `atmosphere/hosts/default.txt`, which blocks Nintendo. **If you already have a file there, do not replace it**: add our lines to yours. If there is an `emummc.txt` or `sysmmc.txt`, the console may read that one instead, so add them there too.
+2. Check that the plugins folder above has these, and get what is missing:
+   - [Skyline](https://github.com/skyline-dev/skyline) or [Ozone](https://github.com/WuBoytH/ozone/releases), [ARCropolis](https://github.com/Raytwo/ARCropolis/releases), [Smashline](https://github.com/HDR-Development/smashline/releases) and [nro_hook](https://github.com/ultimate-research/nro-hook-plugin/releases)
+   - [smush_info](https://github.com/skpeter/smush_info/releases) (`smush_info-sd.zip`). It saves each match to the card, and without it there is nothing to send.
+3. Remove `libacmd_hook.nro` and "Auto-Save Replays" if you have them. They clash with smush_info.
+
+### You have no Smash mods yet
+
+On a Mac or Linux, download `plugin.zip` and run `./card.sh path/to/plugin.zip`. It fetches everything else from its authors' own pages, checks each file against [parts.txt](parts.txt), and makes `out/card.zip`. Unzip that onto the top level of the card and merge the folders. It includes Atmosphère 1.12.3.
+
+On Windows, download the files in [parts.txt](parts.txt) yourself. The third column says where each one goes.
+
+## Test it from end to end
+
+1. Start Atmosphère, then Ultimate, with Wi-Fi on. After about 20 seconds a code comes up.
+2. Go to **[luckystats.gg/switch](https://luckystats.gg/switch)**, sign in, and enter the code. It works for 15 minutes; start the game again for a new one.
+3. Play a normal match to the end and stay on the results screen for a few seconds.
+4. Look at luckystats.gg/switch. The match should be listed within a minute, and gets its link once it has been processed, which takes longer.
+5. Play a second match, then close and restart the game. No code should come up, and nothing should be sent twice.
+
+**Tell us how it went**, in an [issue](../../issues): your console and firmware version, whether the code came up and could be read, whether both matches arrived, and whether the game kept its speed. If it did not work, add what `ultimate/lucky_courier/status.txt` on the card says. **Never share `key.txt`.**
+
+| `status.txt` says | What it means |
+| :--- | :--- |
+| `enter ... at luckystats.gg/switch` | Waiting for you to enter the code |
+| `connected to Lucky Stats` | Ready: play a match |
+| `sent 1` | The last match arrived |
+| `NOT SENDING. Nintendo is not blocked` | The hosts file is not in use. Nothing is sent until it is |
+| `will try again: ...` | A network problem. Matches wait on the card |
+| No such file | The plugin did not start: is it in the right folder, and does Skyline work? |
+
+**To stop:** delete `liblucky_courier.nro`, or revoke the Switch in your account under App uploads. If you lose the card, do revoke it.
+
+## What it sends
+
+- To `luckystats.gg` only, over HTTPS: each match saved after you connected, as the game's own file. That has characters, costumes, name tags, stage, rules, the time and what was pressed on each frame. No video, no sound, nothing about your Nintendo account or console.
+- A key that the console made up itself. It can do nothing but send matches. It is on the card as `ultimate/lucky_courier/key.txt`, unencrypted.
+- Like any connection, your IP address.
+
+Matches from before you connected stay on the card. Until you enter the code, only the key is sent, so that the site can give you one.
+
+The parts by others have their own network use. smush_info shows the match that is on to anything on your Wi-Fi (port 4242, for stream overlays), Ozone offers its log there (port 6969), and ARCropolis asks GitHub for updates unless you turn that off in its menu.
+
+**Blocking Nintendo.** Before it sends anything, the plugin looks up five of Nintendo's names and stops if one leads anywhere but back to the console. It sees what the game sees, not the rest of the system.
+
+## Reading and building the code
+
+| | |
+| :--- | :--- |
+| `core/src/cloud.rs` | Connecting and sending: start here |
+| `core/src/lib.rs` | Which files are sent, and the check that Nintendo is blocked |
+| `switch/src/lib.rs` | The plugin itself: sockets, the message box, random numbers |
+| `tls/src/lib.rs` | HTTPS, all in Rust, with the usual web certificates |
+| `sd/` | The hosts file |
+
+`cargo test` runs the tests on a computer. `./build.sh` makes `out/plugin.zip`; it needs `cargo install --locked cargo-skyline`, then `cargo skyline update-std`.
+
+There are no game files here, and none are needed. How Lucky Stats turns a match into stats is not part of this repository. Licences of the libraries in the plugin are in [THIRD-PARTY.txt](THIRD-PARTY.txt).
+
+Not affiliated with Nintendo.

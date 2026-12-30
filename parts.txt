@@ -1,0 +1,8 @@
+# What the card gets that is not ours: name | SHA-256 | where it goes on the card (a zip is unpacked there) | address
+# smush_info's address always has its newest build. When that changes, card.sh stops: look at what changed, then put the new SHA-256 here.
+Atmosphere 1.12.3 | 1620efbe44ac8a5544457fbfdf77f4aedb15fc24f11b8893ad0c16dc5ad52146 | . | https://github.com/Atmosphere-NX/Atmosphere/releases/download/1.12.3/atmosphere-1.12.3-master-5a18bc2f0%2Bhbl-2.4.5%2Bhbmenu-3.6.1.zip
+Ozone 1.1.3 | d3755916536dcb9432181eb87cf894c84110bb820667c75de2042a0a8e5fa090 | atmosphere/contents/01006A800016E000 | https://github.com/WuBoytH/ozone/releases/download/1.1.3/ozone.zip
+ARCropolis 4.1.4 | 68231c750b2f19d9aabc0a6d3ef0e8f06923f99ef4330aa4345306b77b75929d | . | https://github.com/Raytwo/ARCropolis/releases/download/v4.1.4/release.zip
+Smashline 2.0.1 | 2ebbdba8eb7e10167a49e89c4a5a3b9a238a0b2db04c466e0e56927aca4c9068 | atmosphere/contents/01006A800016E000/romfs/skyline/plugins | https://github.com/HDR-Development/smashline/releases/download/v2.0.1/libsmashline_plugin.nro
+nro_hook 0.4.0 | ca7aec03aee49fea539dcb92569fea5bc5389f77377ba2a30e4d0b7ebd0255e6 | atmosphere/contents/01006A800016E000/romfs/skyline/plugins | https://github.com/ultimate-research/nro-hook-plugin/releases/download/v0.4.0/libnro_hook.nro
+smush_info f18296d | df024e0abd974e6e05112205524a8e1b39186c48b5984125740fff7fecb25000 | . | https://github.com/skpeter/smush_info/releases/download/master/smush_info-sd.zip
