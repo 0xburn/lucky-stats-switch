@@ -2,7 +2,7 @@
 
 A Skyline plugin that sends your finished Super Smash Bros. Ultimate matches to your [Lucky Stats](https://luckystats.gg) account.
 
-> **This is an early test. It has only run in an emulator, never on a real Switch.** A modded console that goes online can be banned by Nintendo. This blocks Nintendo's servers, but that is no guarantee: use a console you can afford to lose.
+> **This is an early test.** A modded console that goes online can be banned by Nintendo. This blocks Nintendo's servers, but that is no guarantee: use a console you can afford to lose.
 
     match ends -> smush_info saves it on the SD card -> this plugin sends it over HTTPS -> Lucky Stats
 
