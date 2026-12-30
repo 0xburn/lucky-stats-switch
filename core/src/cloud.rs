@@ -4,11 +4,16 @@
 use crate::{hex, open_door, status_of, Net, Outbox};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 pub const APP: &str = "ultimate-switch";
 pub const SITE: &str = "luckystats.gg";
 const PAIR: &str = "/api/integrations/v1/pair";
 const GAMES: &str = "/api/integrations/v1/ultimate/games";
+/// In tournament mode, which its owner sets on the site, matches go to that tournament.
+const TOURNAMENT_GAMES: &str = "/api/integrations/v1/ultimate/tournament/games";
+/// How often the console asks which mode it is in.
+const ASK_MODE: Duration = Duration::from_secs(60);
 /// What the site takes at once. A match is tens of KB.
 const MAX_GAME: usize = 4 * 1024 * 1024;
 
@@ -36,6 +41,8 @@ pub struct Cloud {
     site: String,
     key: Option<String>,
     paired: bool,
+    tournament: bool,
+    asked: Instant,
     outbox: Outbox,
     require_block: bool,
 }
@@ -55,6 +62,8 @@ impl Cloud {
         Cloud {
             key,
             paired: false,
+            tournament: false,
+            asked: Instant::now(),
             outbox: Outbox::new(replays, &home.join("sent-luckystats.txt"), &[".bin"]),
             home: home.into(),
             site: site.into(),
@@ -97,6 +106,8 @@ impl Cloud {
         match (code, said(&answer, "status")) {
             (200, Some("paired")) => {
                 self.paired = true;
+                self.asked = Instant::now();
+                self.tournament = said(&answer, "mode") == Some("tournament");
                 // The first time, what is on the card already stays there: only what is played from now on is sent.
                 if !self.outbox.begun() {
                     self.outbox.skip_all()
@@ -124,9 +135,11 @@ impl Cloud {
             code => Step::Trouble(format!("Lucky Stats answered {code}")),
         }
     }
+
     pub fn step(&mut self, net: &mut dyn Secure) -> Step {
         let ready = if self.paired { self.outbox.waiting() } else { Vec::new() };
-        if self.paired && ready.is_empty() {
+        let ask = self.paired && self.asked.elapsed() >= ASK_MODE;
+        if self.paired && ready.is_empty() && !ask {
             return Step::Idle;
         }
         if self.require_block {
@@ -136,6 +149,14 @@ impl Cloud {
         }
         if !self.paired {
             return self.pair(net).unwrap_or_else(Step::Trouble);
+        }
+        if ask {
+            self.asked = Instant::now();
+            if let Ok((200, answer)) = self.ask(net, "GET", PAIR, b"") {
+                if said(&answer, "status") == Some("paired") {
+                    self.tournament = said(&answer, "mode") == Some("tournament")
+                }
+            }
         }
         let mut sent = 0;
         for (stem, name) in ready {
@@ -148,7 +169,7 @@ impl Cloud {
                 self.outbox.refuse(id);
                 continue;
             }
-            match self.ask(net, "POST", GAMES, &body) {
+            match self.ask(net, "POST", if self.tournament { TOURNAMENT_GAMES } else { GAMES }, &body) {
                 Err(e) => return Step::Trouble(e),
                 Ok((200..=299, _)) => {
                     self.outbox.remember(id);
@@ -184,6 +205,7 @@ mod tests {
     /// The site, as far as a console sees it.
     #[derive(Default)]
     struct Site {
+        tournament: bool,
         open: bool,
         active: Option<String>,
         waiting: Option<String>,
@@ -214,7 +236,7 @@ mod tests {
             self.asked.push(line.clone());
             let (code, said) = if !self.answer.is_empty() {
                 (self.answer.remove(0), String::new())
-            } else if line.contains(GAMES) {
+            } else if line.contains("/games ") {
                 if self.active.as_ref() == Some(&key) {
                     self.games.push(body.len());
                     (201, "{\"gameId\":\"1\"}".into())
@@ -224,7 +246,7 @@ mod tests {
             } else if self.revoked.contains(&key) {
                 (200, "{\"status\":\"revoked\"}".into())
             } else if self.active.as_ref() == Some(&key) {
-                (200, "{\"status\":\"paired\"}".into())
+                (200, format!("{{\"status\":\"paired\",\"mode\":\"{}\"}}", if self.tournament { "tournament" } else { "friendly" }))
             } else if self.waiting.as_ref() == Some(&key) {
                 (200, "{\"status\":\"waiting\",\"code\":\"CDFG-HJKM\",\"expiresInSeconds\":800}".into())
             } else if line.starts_with("POST") {
@@ -341,5 +363,25 @@ mod tests {
         let mut s = Site::default();
         assert!(matches!(c.step(&mut s), Step::Show(_)));
         assert!(right_key(&fs::read_to_string(d.join("home/key.txt")).unwrap()));
+    }
+    #[test]
+    fn a_tournament_has_its_own_way() {
+        let d = card("mode");
+        let mut c = cloud(&d);
+        let mut s = Site { tournament: true, ..Default::default() };
+        c.step(&mut s);
+        s.active = s.waiting.take();
+        assert_eq!(c.step(&mut s), Step::Paired);
+        play(&d, "one", 70);
+        c.step(&mut s);
+        assert_eq!(c.step(&mut s), Step::Sent(1));
+        assert!(s.asked.last().unwrap().contains(TOURNAMENT_GAMES));
+        s.tournament = false;
+        c.asked = Instant::now().checked_sub(ASK_MODE).unwrap();
+        c.step(&mut s);
+        play(&d, "two", 70);
+        c.step(&mut s);
+        assert_eq!(c.step(&mut s), Step::Sent(1));
+        assert!(s.asked.last().unwrap().contains(GAMES));
     }
 }

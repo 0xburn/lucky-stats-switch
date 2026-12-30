@@ -4,7 +4,7 @@ A Skyline plugin that records your matches while you play and sends your finishe
 
 > **This is an early test.** A modded console that goes online can be banned by Nintendo. This blocks Nintendo's servers, but that is no guarantee: use a console you can afford to lose.
 
-    you play -> the plugin records the match to the SD card -> it is sent between matches, over HTTPS -> Lucky Stats
+    you play -> the plugin records the match to the SD card, and sends it as you play -> Lucky Stats
 
 ## What you need
 
@@ -37,16 +37,24 @@ On Windows, download the files in [parts.txt](parts.txt) yourself. The third col
 1. Start Atmosphère, then Ultimate, with Wi-Fi on. After about 20 seconds a code comes up.
 2. Go to **[luckystats.gg/switch](https://luckystats.gg/switch)**, sign in, and enter the code. It works for 15 minutes; start the game again for a new one.
 3. Play a normal match to the end and stay on the results screen for a few seconds.
-4. Stay out of the next match for a minute or two: a recording is about 25 MB for four minutes of play, and is only sent while nobody is playing. If you do play on, it goes later.
-5. Look at luckystats.gg/switch. The match should be listed, and gets its link once it has been processed.
-6. Play a second match, then close and restart the game. No code should come up, and nothing should be sent twice.
+4. Look at your [Personal Game Data Library](https://luckystats.gg/ult/personal-replays). The match should be there within a minute, and opens in the viewer once it has been processed. There is nothing to wait for on the Switch: play on.
+5. Play a second match, then close and restart the game. No code should come up, and nothing should be sent twice.
 
 **Tell us how it went**, in an [issue](../../issues): your console and firmware version, whether the code came up and could be read, whether both matches arrived, and **whether the game kept its speed**. Add what `status.txt` and `recorder.txt` in `ultimate/lucky_courier/` on the card say. **Never share `key.txt`.**
+
+## At a tournament
+
+Open Switches in the [library](https://luckystats.gg/ult/personal-replays?view=switches), choose "A tournament" for that Switch, and enter the Start.gg event and its station number. You have to run the event on Start.gg. Matches then go to the tournament and not to your own games.
+
+If you use stations and "in progress" on Start.gg, each game is linked to its set by itself. You can link the others in the library. Choose "My games" to change back. The Switch follows within a minute, and nothing has to be done on it.
+
+## If something is wrong
 
 | `status.txt` says | What it means |
 | :--- | :--- |
 | `enter ... at luckystats.gg/switch` | Waiting for you to enter the code |
 | `connected to Lucky Stats` | Ready: play a match |
+| `friendlies mode`, `tournament mode` | Where matches go from now on |
 | `sending a recording: 7 MB` | Seven parts have arrived |
 | `sent 1` | The last match arrived |
 | `NOT SENDING. Nintendo is not blocked` | The hosts file is not in use. Nothing is sent until it is |
@@ -62,7 +70,7 @@ On Windows, download the files in [parts.txt](parts.txt) yourself. The third col
 ## What it sends
 
 - To `luckystats.gg` only, over HTTPS: each match saved after you connected, as the game's own file. That has characters, costumes, name tags, stage, rules, the time and what was pressed on each frame.
-- The recording of that match: what the fighters, projectiles, items, stage, camera and sound effects did on each frame. No video, no sound itself, nothing about your Nintendo account or console. Training and watched matches are thrown away.
+- The recording of that match: what the fighters, projectiles, items, stage, camera and sound effects did on each frame. No video, no sound itself, nothing about your Nintendo account or console. Training is not recorded. When you watch a saved match, parts of it may be sent; they are deleted as soon as it turns out that nobody played it.
 - A key that the console made up itself. It can do nothing but send matches. It is on the card as `ultimate/lucky_courier/key.txt`, unencrypted.
 - Like any connection, your IP address.
 
