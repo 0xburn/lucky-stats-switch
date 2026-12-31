@@ -18,7 +18,6 @@ This works for **players** (your own games, in your private library) and for **t
 
 ## Before you start
 
-- **Ask for access first.** Tell us your Lucky Stats username on [Discord](https://discord.gg/m4C8udH9Yx). Until we let your account in, the site won't accept your Switch's code.
 - A [Lucky Stats account](https://luckystats.gg/login). It's free.
 - A Switch that already starts [Atmosphère](https://github.com/Atmosphere-NX/Atmosphere). If yours isn't modded yet, follow the [NH Switch Guide](https://nh-server.github.io/switch-guide/) first.
 - Your own copy of Ultimate, version **13.0.5**. The title screen shows the version.
@@ -140,7 +139,6 @@ The plugin writes what it's doing to the SD card, in `ultimate/lucky_courier/`. 
 
 **Other problems**
 
-- **The site says "Switch uploads aren't open to your account yet."** Ask for access on [Discord](https://discord.gg/m4C8udH9Yx).
 - **No code appears.** Wait 20 seconds after the game starts, outside a match. The code is also in `status.txt`.
 - **`sent 1`, but the match isn't in your library.** Reload the page. If the Switch is connected to a tournament, look in Live Tournaments.
 - **A match stays on "Processing" for more than an hour, or says "Couldn't be processed".** [Tell us](https://github.com/0xburn/lucky-stats-switch/issues/new/choose) when you played it.
