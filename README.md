@@ -37,16 +37,16 @@ On Windows, download the files in [parts.txt](parts.txt) yourself. The third col
 1. Start Atmosphère, then Ultimate, with Wi-Fi on. After about 20 seconds a code comes up.
 2. Go to **[luckystats.gg/switch](https://luckystats.gg/switch)**, sign in, and enter the code. It works for 15 minutes; start the game again for a new one.
 3. Play a normal match to the end and stay on the results screen for a few seconds.
-4. Look at your [Personal Game Data Library](https://luckystats.gg/ult/personal-replays). The match should be there within a minute, and opens in the viewer once it has been processed. There is nothing to wait for on the Switch: play on.
+4. Look at your [Personal Game Data Library](https://luckystats.gg/ult/tools/personal-replays). The match should be there within a minute, and opens in the viewer once it has been processed. There is nothing to wait for on the Switch: play on.
 5. Play a second match, then close and restart the game. No code should come up, and nothing should be sent twice.
 
 **Tell us how it went**, in an [issue](../../issues): your console and firmware version, whether the code came up and could be read, whether both matches arrived, and **whether the game kept its speed**. Add what `status.txt` and `recorder.txt` in `ultimate/lucky_courier/` on the card say. **Never share `key.txt`.**
 
 ## At a tournament
 
-Open Switches in the [library](https://luckystats.gg/ult/personal-replays?view=switches), choose "A tournament" for that Switch, and enter the Start.gg event and its station number. You have to run the event on Start.gg. Matches then go to the tournament and not to your own games.
+Open Switches in the [library](https://luckystats.gg/ult/tools/personal-replays?view=switches), choose "A tournament" for that Switch, and enter the Start.gg event and its station number. You have to run the event on Start.gg. Matches then go to the tournament and not to your own games.
 
-If you use stations and "in progress" on Start.gg, each game is linked to its set by itself. You can link the others in the library. Choose "My games" to change back. The Switch follows within a minute, and nothing has to be done on it.
+They appear in [Live Tournaments](https://luckystats.gg/ult/tools/live-tournaments). Report sets on Start.gg as usual, with the characters: that is how each game finds its set. Choose "My games" to change back. The Switch follows within a minute, and nothing has to be done on it.
 
 ## If something is wrong
 
