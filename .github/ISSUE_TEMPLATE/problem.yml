@@ -1,0 +1,40 @@
+name: Something doesn't work
+description: Connecting, recording, sending, or how a match looks on the site
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Never paste `key.txt` or `key-tournament.txt`.** The README may already have the answer: [Something is wrong](https://github.com/0xburn/lucky-stats-switch#something-is-wrong)."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got. Add a photo or clip if there's something to see.
+    validations: { required: true }
+  - type: textarea
+    id: status
+    attributes:
+      label: What status.txt and recorder.txt say
+      description: "On the SD card, in `ultimate/lucky_courier/`. If a file isn't there, say so."
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      placeholder: v0.4.0
+    validations: { required: true }
+  - type: input
+    id: console
+    attributes:
+      label: Console, firmware and Atmosphère version
+      placeholder: V2, firmware 20.1.0, Atmosphère 1.12.3
+    validations: { required: true }
+  - type: input
+    id: mods
+    attributes:
+      label: Other Smash mods
+  - type: input
+    id: match
+    attributes:
+      label: Link to the match, or when you played it
+      description: With your time zone.
