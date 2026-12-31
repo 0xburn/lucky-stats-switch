@@ -35,7 +35,7 @@ On Windows, download the files in [parts.txt](parts.txt) yourself. The third col
 ## Test it from end to end
 
 1. Start Atmosphère, then Ultimate, with Wi-Fi on. After about 20 seconds a code comes up.
-2. Go to **[luckystats.gg/switch](https://luckystats.gg/switch)**, sign in, and enter the code. It works for 15 minutes; start the game again for a new one.
+2. Go to **[luckystats.gg/switch](https://luckystats.gg/switch)**, sign in, leave it on "My games", and enter the code. It works for 15 minutes; start the game again for a new one.
 3. Play a normal match to the end and stay on the results screen for a few seconds.
 4. Look at your [Personal Game Data Library](https://luckystats.gg/ult/tools/personal-replays). The match should be there within a minute, and opens in the viewer once it has been processed. There is nothing to wait for on the Switch: play on.
 5. Play a second match, then close and restart the game. No code should come up, and nothing should be sent twice.
@@ -44,9 +44,11 @@ On Windows, download the files in [parts.txt](parts.txt) yourself. The third col
 
 ## At a tournament
 
-Open Switches in the [library](https://luckystats.gg/ult/tools/personal-replays?view=switches), choose "A tournament" for that Switch, and enter the Start.gg event and its station number. You have to run the event on Start.gg. Matches then go to the tournament and not to your own games.
+You have to run the event on Start.gg. On [luckystats.gg/switch](https://luckystats.gg/switch?for=tournament) choose **"A tournament I run"**, paste the Start.gg event, and enter the code of each setup. Its station number helps, but is optional. Nothing is set on the Switch.
 
-They appear in [Live Tournaments](https://luckystats.gg/ult/tools/live-tournaments). Report sets on Start.gg as usual, with the characters: that is how each game finds its set. Choose "My games" to change back. The Switch follows within a minute, and nothing has to be done on it.
+Sets appear in [Live Tournaments](https://luckystats.gg/ult/tools/live-tournaments). Report them on Start.gg as usual, **with the characters**: that is how games find their set. The Switches disconnect by themselves a day after the tournament.
+
+**A player's own Switch** that is connected already shows no code. Hold **L + R + D-pad down for three seconds**, outside a match, and it shows one for the organizer. Until the tournament is over its matches go there and not to the player's own games. Then it goes back by itself.
 
 ## If something is wrong
 
@@ -55,6 +57,8 @@ They appear in [Live Tournaments](https://luckystats.gg/ult/tools/live-tournamen
 | `enter ... at luckystats.gg/switch` | Waiting for you to enter the code |
 | `connected to Lucky Stats` | Ready: play a match |
 | `friendlies mode`, `tournament mode` | Where matches go from now on |
+| `for a tournament: enter ... at luckystats.gg/switch` | Waiting for the organizer to enter the code |
+| `at a tournament: matches go there` | The player's own Switch is one of the tournament's until that is over |
 | `sending a recording: 7 MB` | Seven parts have arrived |
 | `sent 1` | The last match arrived |
 | `NOT SENDING. Nintendo is not blocked` | The hosts file is not in use. Nothing is sent until it is |
@@ -70,8 +74,8 @@ They appear in [Live Tournaments](https://luckystats.gg/ult/tools/live-tournamen
 ## What it sends
 
 - To `luckystats.gg` only, over HTTPS: each match saved after you connected, as the game's own file. That has characters, costumes, name tags, stage, rules, the time and what was pressed on each frame.
-- The recording of that match: what the fighters, projectiles, items, stage, camera and sound effects did on each frame. No video, no sound itself, nothing about your Nintendo account or console. Training is not recorded. When you watch a saved match, parts of it may be sent; they are deleted as soon as it turns out that nobody played it.
-- A key that the console made up itself. It can do nothing but send matches. It is on the card as `ultimate/lucky_courier/key.txt`, unencrypted.
+- The recording of that match: what the fighters, projectiles, items, stage, camera and sound effects did on each frame, and how the fighters flashed. No video, no sound itself, nothing about your Nintendo account or console. Training is not recorded. When you watch a saved match, parts of it may be sent; they are deleted as soon as it turns out that nobody played it.
+- A key that the console made up itself. It can do nothing but send matches. It is on the card as `ultimate/lucky_courier/key.txt`, unencrypted. A tournament's is beside it, as `key-tournament.txt`.
 - Like any connection, your IP address.
 
 Matches from before you connected stay on the card. Until you enter the code, only the key is sent, so that the site can give you one.

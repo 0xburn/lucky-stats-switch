@@ -1,5 +1,6 @@
 //! Skyline plugin for Super Smash Bros. Ultimate: sends the matches smush_info saves to Lucky Stats over HTTPS, once somebody has entered the code it
-//! shows on luckystats.gg/switch. It hooks nothing. All it asks the game is whether a match is on, so that the code never covers one; what it sends are
+//! shows on luckystats.gg/switch. It hooks nothing. All it asks the game is whether a match is on, so that the code never covers one, and the system which
+//! buttons are held, for the ones that ask for a tournament's code; what it sends are
 //! files that are on the SD card.
 use courier_core::{
     cloud::{self, Cloud, Secure, Step},
@@ -12,6 +13,7 @@ use std::{
     fs,
     io::{self, Read, Write},
     path::Path,
+    sync::atomic::{AtomicBool, Ordering::*},
     thread,
     time::Duration,
 };
@@ -223,6 +225,58 @@ fn say(last: &mut String, now: String) {
     *last = now;
 }
 
+/// Whether somebody has said whose matches these are.
+static PAIRED: AtomicBool = AtomicBool::new(false);
+/// Whether somebody asked, with the buttons, for the console to be lent to a tournament.
+static LEND: AtomicBool = AtomicBool::new(false);
+/// L, R and down on the D-pad, on any controller (ZL and ZR do as well: a GameCube controller has no others there).
+const LEFT: u64 = 0x40 | 0x100;
+const RIGHT: u64 = 0x80 | 0x200;
+const DOWN: u64 = 0x8000;
+fn asked(buttons: u64) -> bool {
+    buttons & LEFT != 0 && buttons & RIGHT != 0 && buttons & DOWN != 0
+}
+
+/// Watches for those buttons, held for three seconds outside a match, once the console is connected. It only reads what the controllers say, by the system's own calls.
+fn buttons() {
+    let Some(style) = symbol("_ZN2nn3hid15GetNpadStyleSetERKj") else { return };
+    let style: extern "C" fn(*const u32) -> u32 = unsafe { std::mem::transmute(style) };
+    // By the kind of controller: a Pro one, the console's own, a pair of Joy-Cons, a GameCube one. What they answer begins alike: a counter, then the buttons.
+    let kinds: Vec<(u32, extern "C" fn(*mut [u64; 16], *const u32))> = [
+        (1, "_ZN2nn3hid12GetNpadStateEPNS0_16NpadFullKeyStateERKj"),
+        (2, "_ZN2nn3hid12GetNpadStateEPNS0_17NpadHandheldStateERKj"),
+        (4, "_ZN2nn3hid12GetNpadStateEPNS0_16NpadJoyDualStateERKj"),
+        (32, "_ZN2nn3hid12GetNpadStateEPNS0_11NpadGcStateERKj"),
+    ]
+    .into_iter()
+    .filter_map(|(flag, name)| {
+        Some((flag, unsafe { std::mem::transmute::<usize, extern "C" fn(*mut [u64; 16], *const u32)>(symbol(name)?) }))
+    })
+    .collect();
+    let mut held = 0;
+    loop {
+        thread::sleep(Duration::from_millis(100));
+        if !PAIRED.load(Acquire) || fighting() {
+            held = 0;
+            continue;
+        }
+        let down = (0..8).chain([0x20]).any(|id: u32| {
+            let has = style(&id);
+            kinds.iter().any(|(flag, read)| {
+                has & flag != 0 && {
+                    let mut state = [0; 16];
+                    read(&mut state, &id);
+                    asked(state[1])
+                }
+            })
+        });
+        held = if down { held + 1 } else { 0 };
+        if held == 30 {
+            LEND.store(true, Release)
+        }
+    }
+}
+
 /// To the account of whoever enters the code. The code is put on the screen once each time the game starts, never in a match,
 /// and is in status.txt as long as it lasts.
 fn work() {
@@ -231,8 +285,14 @@ fn work() {
     let _ = fs::create_dir_all(HOME);
     let (mut last, mut net, mut troubles, mut shown) = (String::new(), Console::new(), 0, false);
     let mut cloud = Cloud::new(Path::new(HOME), Path::new(REPLAYS), cloud::SITE, true);
+    let _ = thread::Builder::new().stack_size(0x10000).spawn(buttons);
+    let mut lent = String::new();
     loop {
+        if LEND.swap(false, AcqRel) {
+            cloud.lend()
+        }
         let step = cloud.step(&mut net);
+        PAIRED.store(cloud.paired(), Release);
         troubles = if matches!(step, Step::Trouble(_)) { troubles + 1 } else { 0 };
         match &step {
             Step::Show(code) => {
@@ -244,6 +304,15 @@ fn work() {
                     let _ = thread::Builder::new().stack_size(0x10000).spawn(move || message(&short, &long));
                 }
             }
+            Step::Lend(code) => {
+                say(&mut last, format!("for a tournament: enter {code} at luckystats.gg/switch"));
+                if lent != *code && !fighting() {
+                    lent = code.clone();
+                    let (short, long) = (format!("Lucky Stats: tournament code {code}"), format!("The organizer enters this code at luckystats.gg/switch, under \"A tournament I run\":\n\n{code}\n\nUntil the tournament is over, matches go there and not to your own games. It works for 15 minutes."));
+                    let _ = thread::Builder::new().stack_size(0x10000).spawn(move || message(&short, &long));
+                }
+            }
+            Step::Lent(on) => say(&mut last, if *on { "at a tournament: matches go there" } else { "matches go to your own games" }.into()),
             Step::Paired => say(&mut last, "connected to Lucky Stats".into()),
             Step::Idle => {}
             Step::Sent(n) => {

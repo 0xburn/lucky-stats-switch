@@ -12,6 +12,10 @@ const PAIR: &str = "/api/integrations/v1/pair";
 const GAMES: &str = "/api/integrations/v1/ultimate/games";
 /// In tournament mode, which its owner sets on the site, matches go to that tournament.
 const TOURNAMENT_GAMES: &str = "/api/integrations/v1/ultimate/tournament/games";
+/// A tournament's key, beside the console's own.
+const GUEST: &str = "key-tournament.txt";
+/// How often it asks whether a guest's code was entered.
+const ASK_LENDING: Duration = Duration::from_secs(5);
 /// How often the console asks which mode it is in.
 const ASK_MODE: Duration = Duration::from_secs(60);
 /// What the site takes at once. A match is tens of KB.
@@ -27,6 +31,10 @@ pub trait Secure: Net {
 pub enum Step {
     /// Somebody has to enter this code.
     Show(String),
+    /// The same, for the tournament a connected console is lent to.
+    Lend(String),
+    /// It is lent now, or its owner's again.
+    Lent(bool),
     Paired,
     Idle,
     Sent(usize),
@@ -36,7 +44,12 @@ pub enum Step {
     Later(u64),
 }
 
+/// `key` is the console's own. `guest` is a tournament's, for as long as that lasts: matches played meanwhile go there with it and never to its owner's games.
+/// `lending`: a guest's key whose code nobody has entered yet, when it was asked for last, and whether it has a code at all. It is not kept on the card:
+/// starting the game again takes it back.
 pub struct Cloud {
+    guest: Option<String>,
+    lending: Option<(String, Instant, bool)>,
     home: PathBuf,
     site: String,
     key: Option<String>,
@@ -59,7 +72,10 @@ fn right_key(text: &str) -> bool {
 impl Cloud {
     pub fn new(home: &Path, replays: &Path, site: &str, require_block: bool) -> Cloud {
         let key = fs::read_to_string(home.join("key.txt")).ok().map(|k| k.trim().to_string()).filter(|k| right_key(k));
+        let guest = fs::read_to_string(home.join(GUEST)).ok().map(|k| k.trim().to_string()).filter(|k| right_key(k));
         Cloud {
+            guest,
+            lending: None,
             key,
             paired: false,
             tournament: false,
@@ -71,8 +87,12 @@ impl Cloud {
         }
     }
 
+    /// With the key that what is asked is for.
     fn ask(&self, net: &mut dyn Secure, method: &str, path: &str, body: &[u8]) -> Result<(u16, String), String> {
-        let key = self.key.as_deref().ok_or("no key")?;
+        let key = self.guest.as_deref().filter(|_| path.contains("/ultimate/tournament/")).or(self.key.as_deref()).ok_or("no key")?;
+        self.ask_as(key, net, method, path, body)
+    }
+    fn ask_as(&self, key: &str, net: &mut dyn Secure, method: &str, path: &str, body: &[u8]) -> Result<(u16, String), String> {
         let mut request = format!("{method} {path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {key}\r\nX-App-Id: {APP}\r\nUser-Agent: lucky-courier\r\nAccept: application/json\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", self.site, body.len()).into_bytes();
         request.extend_from_slice(body);
         let answer = net.https(&self.site, &request)?;
@@ -124,9 +144,63 @@ impl Cloud {
         }
     }
 
+    /// A connected console is asked for by a tournament: it shows a second code, and goes on as before until somebody enters that. Not one that is at a tournament already.
+    pub fn lend(&mut self) {
+        if self.paired && !self.tournament() && self.lending.is_none() {
+            self.lending = Some((String::new(), Instant::now(), false))
+        }
+    }
+    fn lend_on(&mut self, net: &mut dyn Secure) -> Result<Step, String> {
+        let Some((key, _, coded)) = self.lending.clone() else { return Ok(Step::Idle) };
+        if key.is_empty() {
+            let k = format!("l7u_{}", hex(&net.random()?));
+            self.lending = Some((k, Instant::now(), false));
+            return self.lend_on(net);
+        }
+        self.lending = Some((key.clone(), Instant::now(), true));
+        let (code, answer) = self
+            .ask_as(&key, net, if coded { "GET" } else { "POST" }, PAIR, b"")
+            .inspect_err(|_| self.lending = Some((key.clone(), Instant::now(), coded)))?;
+        match (code, said(&answer, "status")) {
+            (200 | 201, Some("waiting")) => {
+                Ok(said(&answer, "code").filter(|c| c.len() == 9).map_or(Step::Idle, |c| Step::Lend(c.to_string())))
+            }
+            (200, Some("paired")) if said(&answer, "mode") == Some("tournament") => {
+                self.lending = None;
+                let (file, part) = (self.home.join(GUEST), self.home.join("key-tournament.part"));
+                let _ = fs::remove_file(&file);
+                fs::write(&part, &key).and_then(|_| fs::rename(&part, &file)).map_err(|e| format!("the SD card cannot be written: {e}"))?;
+                self.guest = Some(key);
+                Ok(Step::Lent(true))
+            }
+            // (nobody entered it in its fifteen minutes, or it was entered for somebody's own games: the console is its owner's as before)
+            _ => {
+                self.lending = None;
+                Ok(Step::Lent(false))
+            }
+        }
+    }
+    /// Whether the tournament it is lent to goes on. Without an answer it does.
+    fn guest_on(&mut self, net: &mut dyn Secure) {
+        let Some(key) = self.guest.clone() else { return };
+        if let Ok((200, a)) = self.ask_as(&key, net, "GET", PAIR, b"") {
+            if matches!(said(&a, "status"), Some("revoked" | "unknown")) {
+                self.give_back()
+            }
+        }
+    }
+    fn give_back(&mut self) {
+        self.guest = None;
+        let _ = fs::remove_file(self.home.join(GUEST));
+    }
+
     /// What is wrong with an answer, for all that is sent.
     fn refused(&mut self, code: u16) -> Step {
         match code {
+            401 if self.guest.is_some() => {
+                self.give_back();
+                Step::Lent(false)
+            }
             401 => {
                 self.paired = false;
                 Step::Trouble("Lucky Stats does not know this console any more".into())
@@ -136,10 +210,19 @@ impl Cloud {
         }
     }
 
+    pub fn paired(&self) -> bool {
+        self.paired
+    }
+    /// Whether matches go to a tournament: the console's own key is for one, or it is lent to one.
+    pub fn tournament(&self) -> bool {
+        self.tournament || self.guest.is_some()
+    }
+
     pub fn step(&mut self, net: &mut dyn Secure) -> Step {
         let ready = if self.paired { self.outbox.waiting() } else { Vec::new() };
         let ask = self.paired && self.asked.elapsed() >= ASK_MODE;
-        if self.paired && ready.is_empty() && !ask {
+        let lend = self.paired && self.lending.as_ref().is_some_and(|(_, at, coded)| !coded || at.elapsed() >= ASK_LENDING);
+        if self.paired && ready.is_empty() && !ask && !lend {
             return Step::Idle;
         }
         if self.require_block {
@@ -148,13 +231,27 @@ impl Cloud {
             }
         }
         if !self.paired {
-            return self.pair(net).unwrap_or_else(Step::Trouble);
+            // (whether it is lent is known before the first match is played)
+            let step = self.pair(net).unwrap_or_else(Step::Trouble);
+            if step == Step::Paired {
+                self.guest_on(net)
+            }
+            return step;
+        }
+        if lend {
+            return self.lend_on(net).unwrap_or_else(Step::Trouble);
         }
         if ask {
             self.asked = Instant::now();
             if let Ok((200, answer)) = self.ask(net, "GET", PAIR, b"") {
                 if said(&answer, "status") == Some("paired") {
                     self.tournament = said(&answer, "mode") == Some("tournament")
+                }
+            }
+            if self.guest.is_some() {
+                self.guest_on(net);
+                if self.guest.is_none() {
+                    return Step::Lent(false);
                 }
             }
         }
@@ -169,7 +266,7 @@ impl Cloud {
                 self.outbox.refuse(id);
                 continue;
             }
-            match self.ask(net, "POST", if self.tournament { TOURNAMENT_GAMES } else { GAMES }, &body) {
+            match self.ask(net, "POST", if self.tournament() { TOURNAMENT_GAMES } else { GAMES }, &body) {
                 Err(e) => return Step::Trouble(e),
                 Ok((200..=299, _)) => {
                     self.outbox.remember(id);
@@ -190,8 +287,8 @@ impl Cloud {
 /// How long until the next step, in seconds.
 pub fn wait_after(step: &Step, troubles: u32) -> u64 {
     match step {
-        Step::Paired => 1,
-        Step::Show(_) | Step::Idle | Step::Sent(_) => 5,
+        Step::Paired | Step::Lent(_) => 1,
+        Step::Show(_) | Step::Lend(_) | Step::Idle | Step::Sent(_) => 5,
         Step::NotBlocked(_) => 60,
         Step::Later(s) => *s,
         Step::Trouble(_) => (5u64 << troubles.min(6)).min(300),
@@ -205,6 +302,8 @@ mod tests {
     /// The site, as far as a console sees it.
     #[derive(Default)]
     struct Site {
+        guests: Vec<String>,
+        sent_as: Vec<String>,
         tournament: bool,
         open: bool,
         active: Option<String>,
@@ -234,7 +333,17 @@ mod tests {
             assert!(right_key(&key));
             let line = head.lines().next().unwrap().to_string();
             self.asked.push(line.clone());
-            let (code, said) = if !self.answer.is_empty() {
+            if line.contains("/ultimate/") {
+                self.sent_as.push(format!("{} {}", &key[4..6], if line.contains("/tournament/") { "tournament" } else { "own" }))
+            }
+            let guest = self.guests.contains(&key);
+            let (code, said) = if guest && !self.revoked.contains(&key) {
+                if line.contains(PAIR) {
+                    (200, "{\"status\":\"paired\",\"mode\":\"tournament\"}".to_string())
+                } else {
+                    (201, "{\"gameId\":\"1\"}".into())
+                }
+            } else if !self.answer.is_empty() {
                 (self.answer.remove(0), String::new())
             } else if line.contains("/games ") {
                 if self.active.as_ref() == Some(&key) {
@@ -267,6 +376,14 @@ mod tests {
     }
     fn cloud(d: &Path) -> Cloud {
         Cloud::new(&d.join("home"), &d.join("r"), SITE, true)
+    }
+    fn paired(d: &Path) -> (Cloud, Site) {
+        let mut c = cloud(d);
+        let mut s = Site::default();
+        c.step(&mut s);
+        s.active = s.waiting.take();
+        assert_eq!(c.step(&mut s), Step::Paired);
+        (c, s)
     }
     fn play(d: &Path, name: &str, size: usize) {
         fs::create_dir_all(d.join("r").join(name)).unwrap();
@@ -383,5 +500,81 @@ mod tests {
         c.step(&mut s);
         assert_eq!(c.step(&mut s), Step::Sent(1));
         assert!(s.asked.last().unwrap().contains(GAMES));
+    }
+
+    #[test]
+    fn a_connected_console_can_be_lent_to_a_tournament_and_comes_back() {
+        let d = card("lent");
+        let (mut c, mut s) = paired(&d);
+        let own = s.active.clone().unwrap();
+        let soon = |c: &mut Cloud| {
+            if let Some(l) = c.lending.as_mut() {
+                l.1 = Instant::now().checked_sub(ASK_LENDING).unwrap()
+            }
+        };
+        assert_eq!(c.step(&mut s), Step::Idle);
+        c.lend();
+        assert_eq!(c.step(&mut s), Step::Lend("CDFG-HJKM".into()));
+        assert!(!c.tournament());
+        c.lend();
+        assert_eq!(s.made, 2, "asked twice, one code");
+        play(&d, "before", 60);
+        c.step(&mut s);
+        assert_eq!(c.step(&mut s), Step::Sent(1));
+        assert_eq!(s.sent_as, ["01 own"], "it goes on as before meanwhile");
+        s.guests.push(s.waiting.take().unwrap());
+        soon(&mut c);
+        assert_eq!(c.step(&mut s), Step::Lent(true));
+        assert!(c.tournament());
+        play(&d, "there", 70);
+        c.step(&mut s);
+        assert_eq!(c.step(&mut s), Step::Sent(1));
+        assert_eq!(s.sent_as[1], "02 tournament");
+        // After a restart it is still there, before anything is played.
+        let mut c = cloud(&d);
+        assert_eq!(c.step(&mut s), Step::Paired);
+        assert!(c.tournament());
+        c.lend();
+        assert!(c.lending.is_none());
+        // The tournament is over: the console finds out by itself, and its owner's key was never touched.
+        s.revoked.push(s.guests[0].clone());
+        c.asked = Instant::now().checked_sub(ASK_MODE).unwrap();
+        assert_eq!(c.step(&mut s), Step::Lent(false));
+        assert!(!c.tournament() && c.paired());
+        assert!(!d.join("home").join(GUEST).exists());
+        assert_eq!(fs::read_to_string(d.join("home/key.txt")).unwrap(), own);
+        play(&d, "home", 80);
+        c.step(&mut s);
+        assert_eq!(c.step(&mut s), Step::Sent(1));
+        assert_eq!(s.sent_as.last().unwrap(), "01 own");
+        assert_eq!(s.active.as_ref(), Some(&own));
+    }
+    #[test]
+    fn a_code_nobody_enters_changes_nothing() {
+        let d = card("unlent");
+        let (mut c, mut s) = paired(&d);
+        c.lend();
+        assert!(matches!(c.step(&mut s), Step::Lend(_)));
+        s.waiting = None;
+        c.lending.as_mut().unwrap().1 = Instant::now().checked_sub(ASK_LENDING).unwrap();
+        assert_eq!(c.step(&mut s), Step::Lent(false));
+        assert!(c.paired() && !c.tournament() && !d.join("home").join(GUEST).exists());
+        assert_eq!(c.step(&mut s), Step::Idle);
+        // Entered for somebody's own games, it is not theirs either.
+        c.lend();
+        assert!(matches!(c.step(&mut s), Step::Lend(_)));
+        let own = s.active.replace(s.waiting.take().unwrap());
+        c.lending.as_mut().unwrap().1 = Instant::now().checked_sub(ASK_LENDING).unwrap();
+        assert_eq!(c.step(&mut s), Step::Lent(false));
+        assert!(!c.tournament());
+        s.active = own;
+        assert_eq!(c.step(&mut s), Step::Idle);
+        // A console that is not connected has its own code to show.
+        let d = card("unpaired");
+        let mut c = cloud(&d);
+        let mut s = Site::default();
+        c.lend();
+        assert!(matches!(c.step(&mut s), Step::Show(_)));
+        assert!(c.lending.is_none());
     }
 }
