@@ -165,7 +165,7 @@ Delete `liblucky_courier.nro` from the SD card. If you lose the card or sell the
 
 ## Privacy: what it sends
 
-- Only to `luckystats.gg`, over HTTPS, and only after you enter the code.
+- Only to `luckystats.gg`, over HTTPS. Matches are only sent after you enter the code. Before that, your Switch sends its key, so that the site can give it a code.
 - **The match file** that the game itself saves: characters, costumes, name tags, stage, rules, the time, and what was pressed on each frame.
 - **A recording of the match:** what the fighters, projectiles, items, stage, camera and effects did on each frame. No video, no audio, and nothing about your Nintendo account. When you watch a saved match, parts of it may be sent. They're deleted once it turns out nobody played it.
 - **A key** that your console makes up. It can only send matches. It's on the SD card, unencrypted.
