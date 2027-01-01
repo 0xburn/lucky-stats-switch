@@ -70,6 +70,8 @@ A code works for 15 minutes. For a new one, close the game and start it again.
 
 **Then just play.** Matches are sent while you play, so there's nothing to press and nothing to wait for. Watch them in your **[Personal Game Data Library](https://luckystats.gg/ult/tools/personal-replays)**. A match is listed within about a minute of ending, and "Open viewer" appears once it's processed.
 
+**No Wi-Fi?** Keep playing. Once your Switch has been connected, matches wait on the SD card and are sent when Wi-Fi is back and the game is open. Up to 12 recordings wait. For older matches, only the game's own small file is sent.
+
 Only you see your library. Anyone you send a match's link to can watch that match. Matches from before you connected aren't sent, and neither is Training.
 
 ## 3. For tournament organizers
